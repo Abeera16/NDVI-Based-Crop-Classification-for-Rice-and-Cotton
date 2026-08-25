@@ -52,10 +52,13 @@ with st.sidebar:
     st.title("📊 Dashboard Controls")
     st.markdown("---")
     
+   
+
     # Model selection
     st.subheader("🤖 Select Model")
-    models_dir = r"E:\ABEERAAMIR_468332\ml-sem-project\models"
-    
+
+    BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+    models_dir = os.path.join(BASE_DIR, "models")
     try:
         available_models = [f for f in os.listdir(models_dir) if f.endswith('.pkl')]
         if not available_models:
