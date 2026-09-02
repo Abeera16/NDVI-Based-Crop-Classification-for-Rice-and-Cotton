@@ -13,49 +13,341 @@ import io
 # Page configuration
 st.set_page_config(
     page_title="NDVI Crop Classification Dashboard",
-    page_icon="🌾",
+    page_icon="🛰️",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS
+# ---------------------------------------------------------------------------
+# Design system
+# ---------------------------------------------------------------------------
+# Palette is grounded in the subject matter: deep field-green + satellite
+# indigo for structure, harvest gold as the single accent, rice-blue and
+# cotton-gold to distinguish the two crop classes throughout every chart.
 st.markdown("""
     <style>
-    .main-header {
-        font-size: 2.5rem;
-        font-weight: bold;
-        color: #2E7D32;
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+        --pine-950: #0F241C;
+        --pine-900: #16332A;
+        --pine-800: #1B3A2F;
+        --pine-700: #2F5443;
+        --pine-600: #3E6259;
+        --sage-100: #EEF1E9;
+        --sage-50:  #F5F6F1;
+        --paper:    #FCFCFA;
+        --ink:      #1C2420;
+        --ink-muted:#5B665F;
+        --gold:     #C9A227;
+        --gold-soft:#F2E4B8;
+        --rice:     #2E6F95;
+        --cotton:   #C9A227;
+        --border:   #DCE3D8;
+        --success:  #2F7D4F;
+        --warning:  #B8860B;
+        --error:    #B23A2E;
+    }
+
+    html, body, [class*="css"]  {
+        font-family: 'Inter', sans-serif;
+        color: var(--ink);
+    }
+
+    .stApp {
+        background: var(--sage-50);
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+        font-family: 'Space Grotesk', sans-serif !important;
+        color: var(--pine-900) !important;
+        letter-spacing: -0.01em;
+    }
+
+    /* ---- Main block spacing ---- */
+    .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 3rem;
+        max-width: 1180px;
+    }
+
+    /* ---- Hero header ---- */
+    .app-hero {
+        background: linear-gradient(120deg, var(--pine-900) 0%, var(--pine-700) 100%);
+        border-radius: 14px;
+        padding: 2.1rem 2.4rem;
+        margin-bottom: 1.75rem;
+        position: relative;
+        overflow: hidden;
+        border-bottom: 3px solid var(--gold);
+    }
+    .app-hero::after {
+        content: "";
+        position: absolute;
+        top: 0; right: 0; bottom: 0;
+        width: 45%;
+        background:
+            repeating-linear-gradient(115deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 26px);
+        pointer-events: none;
+    }
+    .app-hero h1 {
+        color: #FFFFFF !important;
+        font-size: 2.1rem;
+        font-weight: 700;
+        margin: 0 0 0.4rem 0;
+    }
+    .app-hero p {
+        color: #C9D6CE;
+        font-size: 1.02rem;
+        max-width: 640px;
+        margin: 0;
+        line-height: 1.5;
+    }
+    .app-hero .tag {
+        display: inline-block;
+        background: rgba(201, 162, 39, 0.16);
+        color: var(--gold);
+        border: 1px solid rgba(201, 162, 39, 0.4);
+        border-radius: 20px;
+        padding: 0.15rem 0.75rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        margin-bottom: 0.9rem;
+    }
+
+    /* ---- Sidebar ---- */
+    section[data-testid="stSidebar"] {
+        background: var(--pine-900);
+        border-right: 1px solid var(--pine-950);
+    }
+    section[data-testid="stSidebar"] * {
+        color: #E7ECE6;
+    }
+    section[data-testid="stSidebar"] h1,
+    section[data-testid="stSidebar"] h2,
+    section[data-testid="stSidebar"] h3 {
+        color: #FFFFFF !important;
+    }
+    section[data-testid="stSidebar"] .stMarkdown p {
+        color: #B7C4BB;
+    }
+    section[data-testid="stSidebar"] hr {
+        border-color: rgba(255,255,255,0.12);
+    }
+    .sidebar-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        padding-bottom: 0.4rem;
+    }
+    .sidebar-brand .mark {
+        width: 40px; height: 40px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, var(--gold) 0%, #A9821E 100%);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.25rem;
+    }
+    .sidebar-brand .name {
+        font-family: 'Space Grotesk', sans-serif;
+        font-weight: 700;
+        font-size: 1.05rem;
+        color: #FFFFFF;
+        line-height: 1.15;
+    }
+    .sidebar-brand .sub {
+        font-size: 0.74rem;
+        color: #9FB0A6;
+    }
+    .sidebar-section-label {
+        text-transform: none;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #9FB0A6;
+        margin: 1.1rem 0 0.35rem 0;
+    }
+
+    /* Sidebar form controls need a light surface to stay legible */
+    section[data-testid="stSidebar"] [data-baseweb="select"] > div,
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] {
+        background: var(--pine-800);
+        border: 1px solid rgba(255,255,255,0.14);
+        border-radius: 8px;
+    }
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"]:hover {
+        border-color: var(--gold);
+    }
+
+    /* ---- Buttons ---- */
+    .stButton > button, .stDownloadButton > button {
+        background: var(--pine-800);
+        color: #FFFFFF;
+        border: 1px solid var(--pine-800);
+        border-radius: 8px;
+        font-weight: 600;
+        padding: 0.6rem 1.1rem;
+        transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .stButton > button:hover, .stDownloadButton > button:hover {
+        background: var(--gold);
+        border-color: var(--gold);
+        color: var(--pine-950);
+    }
+    .stButton > button[kind="primary"] {
+        background: var(--gold);
+        border-color: var(--gold);
+        color: var(--pine-950);
+    }
+    .stButton > button[kind="primary"]:hover {
+        background: #B08F20;
+        border-color: #B08F20;
+        color: #FFFFFF;
+    }
+
+    /* ---- Metric cards ---- */
+    div[data-testid="stMetric"] {
+        background: var(--paper);
+        border: 1px solid var(--border);
+        border-top: 3px solid var(--gold);
+        border-radius: 8px;
+        padding: 0.9rem 1rem 0.7rem 1rem;
+    }
+    div[data-testid="stMetricLabel"] {
+        color: var(--ink-muted);
+        font-weight: 600;
+    }
+    div[data-testid="stMetricValue"] {
+        color: var(--pine-900);
+        font-family: 'Space Grotesk', sans-serif;
+    }
+
+    /* ---- Tabs ---- */
+    button[data-baseweb="tab"] {
+        font-weight: 600;
+        color: var(--ink-muted);
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        color: var(--pine-900);
+    }
+    div[data-baseweb="tab-highlight"] {
+        background-color: var(--gold) !important;
+        height: 3px !important;
+    }
+    div[data-baseweb="tab-border"] {
+        background-color: var(--border) !important;
+    }
+
+    /* ---- Expander ---- */
+    details[data-testid="stExpander"] {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: var(--paper);
+    }
+    details[data-testid="stExpander"] summary {
+        font-weight: 600;
+        color: var(--pine-900);
+    }
+
+    /* ---- Alerts ---- */
+    div[data-testid="stAlert"] {
+        border-radius: 8px;
+        border-left-width: 4px;
+    }
+
+    /* ---- Dataframes ---- */
+    div[data-testid="stDataFrame"] {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    /* ---- Section divider spacing ---- */
+    hr {
+        margin: 1.4rem 0;
+        border-color: var(--border);
+    }
+
+    /* ---- Feature panel (welcome screen) ---- */
+    .feature-panel {
+        background: var(--paper);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1.3rem 1.5rem;
+        height: 100%;
+    }
+    .feature-panel h4 {
+        margin-top: 0;
+        font-size: 1.02rem;
+    }
+    .feature-panel ul {
+        margin: 0.4rem 0 0 0;
+        padding-left: 1.1rem;
+        color: var(--ink);
+        line-height: 1.85;
+    }
+    .step-panel ol {
+        margin: 0.4rem 0 0 0;
+        padding-left: 1.1rem;
+        color: var(--ink);
+        line-height: 1.85;
+    }
+
+    /* ---- Footer ---- */
+    .app-footer {
+        background: var(--pine-900);
+        border-radius: 12px;
+        padding: 1.1rem 1.5rem;
         text-align: center;
-        padding: 1rem;
-        background: linear-gradient(90deg, #E8F5E9 0%, #C8E6C9 100%);
-        border-radius: 10px;
-        margin-bottom: 2rem;
+        margin-top: 1rem;
     }
-    .metric-card {
-        background-color: #f0f2f6;
-        padding: 1rem;
-        border-radius: 10px;
-        border-left: 5px solid #2E7D32;
+    .app-footer p {
+        color: #B7C4BB;
+        margin: 0.15rem 0;
+        font-size: 0.88rem;
     }
-    .stAlert {
-        border-radius: 10px;
+    .app-footer .brand {
+        color: #FFFFFF;
+        font-family: 'Space Grotesk', sans-serif;
+        font-weight: 600;
     }
     </style>
 """, unsafe_allow_html=True)
 
-# Title
-st.markdown('<div class="main-header">🌾 NDVI-Based Crop Classification Dashboard</div>', unsafe_allow_html=True)
+# Shared chart palette — reused across every figure so the two crop classes
+# read consistently: rice stays blue (water-fed), cotton stays gold (fibre/harvest).
+PINE = "#1B3A2F"
+PINE_LIGHT = "#3E6259"
+GOLD = "#C9A227"
+RICE_COLOR = "#2E6F95"
+COTTON_COLOR = "#C9A227"
+CHART_FONT = dict(family="Inter, sans-serif", color="#1C2420")
+NDVI_SCALE = [[0, "#F2E4B8"], [0.5, "#3E6259"], [1, "#16332A"]]
+
+# Header
+st.markdown("""
+    <div class="app-hero">
+        <span class="tag">🛰️ Remote Sensing · Model Evaluation</span>
+        <h1>NDVI Crop Classification Dashboard</h1>
+        <p>Evaluate trained classifiers that tell rice and cotton apart from twelve-month
+        NDVI time series — upload a test set, pick a model, and review accuracy,
+        confusion patterns, and per-field predictions in one place.</p>
+    </div>
+""", unsafe_allow_html=True)
 
 # Sidebar
 with st.sidebar:
-    st.image("https://img.icons8.com/color/96/000000/artificial-intelligence.png", width=80)
-    st.title("📊 Dashboard Controls")
+    st.markdown("""
+        <div class="sidebar-brand">
+            <div class="mark">🛰️</div>
+            <div>
+                <div class="name">Field Classifier</div>
+                <div class="sub">NDVI · Rice vs. Cotton</div>
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
     st.markdown("---")
-    
-   
 
     # Model selection
-    st.subheader("🤖 Select Model")
+    st.markdown('<div class="sidebar-section-label">Model</div>', unsafe_allow_html=True)
 
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
     models_dir = os.path.join(BASE_DIR, "models")
@@ -66,7 +358,7 @@ with st.sidebar:
             st.stop()
         
         selected_model = st.selectbox(
-            "Choose a trained model:",
+            "Trained model",
             available_models,
             help="Select a pre-trained model for evaluation"
         )
@@ -77,8 +369,7 @@ with st.sidebar:
         st.error(f"Error loading models: {str(e)}")
         st.stop()
     
-    st.markdown("---")
-    st.subheader("📁 Upload Test Data")
+    st.markdown('<div class="sidebar-section-label">Test data</div>', unsafe_allow_html=True)
     uploaded_file = st.file_uploader(
         "Upload CSV file",
         type=['csv'],
@@ -86,23 +377,23 @@ with st.sidebar:
     )
     
     st.markdown("---")
-    st.info("💡 **Tip:** Ensure your CSV has NDVI columns (NDVI01-NDVI12) and a 'label' column with 'rice' or 'cotton'")
+    st.info("Your CSV needs NDVI01–NDVI12 columns plus a **label** column of 'rice' or 'cotton'.")
 
 # Main content
 if uploaded_file is not None:
     try:
         # Load data
-        with st.spinner("📥 Loading test data..."):
+        with st.spinner("Loading test data..."):
             test_data = pd.read_csv(uploaded_file)
-            st.success(f"✅ Data loaded successfully! Shape: {test_data.shape}")
+            st.success(f"Data loaded — {test_data.shape[0]} rows × {test_data.shape[1]} columns.")
         
         # Display data preview
-        with st.expander("🔍 View Raw Data Preview", expanded=False):
+        with st.expander("View raw data preview", expanded=False):
             st.dataframe(test_data.head(10), use_container_width=True)
             
             col1, col2, col3 = st.columns(3)
             with col1:
-                st.metric("Total Samples", test_data.shape[0])
+                st.metric("Total samples", test_data.shape[0])
             with col2:
                 st.metric("Features", test_data.shape[1] - 1)
             with col3:
@@ -110,15 +401,15 @@ if uploaded_file is not None:
                     st.metric("Classes", test_data['label'].nunique())
         
         # Validate data
-        st.subheader("🔧 Data Preprocessing")
+        st.markdown("### Data preprocessing")
         
-        with st.spinner("🔄 Validating and preprocessing data..."):
+        with st.spinner("Validating and preprocessing data..."):
             # Check for required columns
             required_cols = ['label'] + [f'NDVI{str(i).zfill(2)}' for i in range(1, 13)]
             missing_cols = [col for col in required_cols if col not in test_data.columns]
             
             if missing_cols:
-                st.error(f"❌ Missing required columns: {', '.join(missing_cols)}")
+                st.error(f"Missing required columns: {', '.join(missing_cols)}")
                 st.stop()
             
             # Separate features and labels
@@ -129,7 +420,7 @@ if uploaded_file is not None:
             valid_labels = ['rice', 'cotton']
             invalid_labels = set(y_test.unique()) - set(valid_labels)
             if invalid_labels:
-                st.error(f"❌ Invalid labels found: {invalid_labels}. Only 'rice' and 'cotton' are allowed.")
+                st.error(f"Invalid labels found: {invalid_labels}. Only 'rice' and 'cotton' are allowed.")
                 st.stop()
             
             # Preprocessing steps
@@ -138,48 +429,53 @@ if uploaded_file is not None:
             # 1. Label Encoding
             label_encoder = LabelEncoder()
             y_test_encoded = label_encoder.fit_transform(y_test)
-            preprocessing_steps.append("✅ Label Encoding (cotton=0, rice=1)")
+            preprocessing_steps.append("Label encoding applied (cotton = 0, rice = 1)")
             
             # 2. Feature Scaling
             scaler = StandardScaler()
             X_test_scaled = scaler.fit_transform(X_test)
-            preprocessing_steps.append("✅ Standard Scaling (mean=0, std=1)")
+            preprocessing_steps.append("Standard scaling applied (mean = 0, std = 1)")
             
             # Display preprocessing info
             col1, col2 = st.columns(2)
             with col1:
-                st.success("**Preprocessing Steps:**")
+                st.success("**Preprocessing steps**")
                 for step in preprocessing_steps:
-                    st.write(step)
+                    st.write(f"— {step}")
             
             with col2:
-                st.info("**Note:** Test data is NOT processed with SMOTE or outlier removal (as per training protocol)")
+                st.info("Test data is **not** processed with SMOTE or outlier removal, matching the training protocol.")
                 
                 # Class distribution
                 class_dist = pd.DataFrame({
                     'Class': y_test.value_counts().index,
                     'Count': y_test.value_counts().values
                 })
-                fig_dist = px.pie(class_dist, values='Count', names='Class', 
-                                 title='Class Distribution in Test Data',
-                                 color_discrete_sequence=['#4CAF50', '#FF9800'])
+                class_colors = {'rice': RICE_COLOR, 'cotton': COTTON_COLOR}
+                fig_dist = px.pie(class_dist, values='Count', names='Class',
+                                 title='Class distribution in test data',
+                                 color='Class',
+                                 color_discrete_map=class_colors,
+                                 hole=0.45)
+                fig_dist.update_layout(font=CHART_FONT, title_font=dict(family="Space Grotesk, sans-serif", size=16, color=PINE),
+                                        legend=dict(orientation="h", y=-0.1))
                 st.plotly_chart(fig_dist, use_container_width=True)
         
         st.markdown("---")
         
         # Model Evaluation
-        st.subheader("🎯 Model Evaluation")
+        st.markdown("### Model evaluation")
         
-        if st.button("🚀 Run Model Evaluation", type="primary", use_container_width=True):
+        if st.button("Run model evaluation", type="primary", use_container_width=True):
             try:
                 # Load model
-                with st.spinner(f"📦 Loading model: {selected_model}..."):
+                with st.spinner(f"Loading model: {selected_model}..."):
                     with open(model_path, 'rb') as f:
                         model = pickle.load(f)
-                    st.success(f"✅ Model loaded: {type(model).__name__}")
+                    st.success(f"Model loaded — {type(model).__name__}")
                 
                 # Make predictions
-                with st.spinner("🔮 Making predictions..."):
+                with st.spinner("Making predictions..."):
                     y_pred = model.predict(X_test_scaled)
                     y_pred_proba = None
                     
@@ -195,40 +491,32 @@ if uploaded_file is not None:
                                               output_dict=True)
                 
                 # Display metrics
-                st.markdown("### 📈 Performance Metrics")
+                st.markdown("### Performance metrics")
                 
                 col1, col2, col3, col4 = st.columns(4)
                 
                 with col1:
-                    st.markdown('<div class="metric-card">', unsafe_allow_html=True)
-                    st.metric("🎯 Accuracy", f"{accuracy*100:.2f}%")
-                    st.markdown('</div>', unsafe_allow_html=True)
+                    st.metric("Accuracy", f"{accuracy*100:.2f}%")
                 
                 with col2:
-                    st.markdown('<div class="metric-card">', unsafe_allow_html=True)
                     precision = report['weighted avg']['precision']
-                    st.metric("🎪 Precision", f"{precision*100:.2f}%")
-                    st.markdown('</div>', unsafe_allow_html=True)
+                    st.metric("Precision", f"{precision*100:.2f}%")
                 
                 with col3:
-                    st.markdown('<div class="metric-card">', unsafe_allow_html=True)
                     recall = report['weighted avg']['recall']
-                    st.metric("🔍 Recall", f"{recall*100:.2f}%")
-                    st.markdown('</div>', unsafe_allow_html=True)
+                    st.metric("Recall", f"{recall*100:.2f}%")
                 
                 with col4:
-                    st.markdown('<div class="metric-card">', unsafe_allow_html=True)
                     f1 = report['weighted avg']['f1-score']
-                    st.metric("⚖️ F1-Score", f"{f1*100:.2f}%")
-                    st.markdown('</div>', unsafe_allow_html=True)
+                    st.metric("F1-score", f"{f1*100:.2f}%")
                 
                 st.markdown("---")
                 
                 # Visualizations
-                st.markdown("### 📊 Visualizations")
+                st.markdown("### Visualizations")
                 
-                tab1, tab2, tab3, tab4 = st.tabs(["🔲 Confusion Matrix", "📋 Classification Report", 
-                                                   "📊 Class-wise Metrics", "🎲 Predictions"])
+                tab1, tab2, tab3, tab4 = st.tabs(["Confusion matrix", "Classification report",
+                                                   "Class-wise metrics", "Predictions"])
                 
                 with tab1:
                     # Confusion Matrix
@@ -236,18 +524,20 @@ if uploaded_file is not None:
                         z=cm,
                         x=label_encoder.classes_,
                         y=label_encoder.classes_,
-                        colorscale='Greens',
+                        colorscale=NDVI_SCALE,
                         text=cm,
                         texttemplate='%{text}',
-                        textfont={"size": 16},
+                        textfont={"size": 16, "color": "#FFFFFF"},
                         hoverongaps=False
                     ))
                     
                     fig_cm.update_layout(
-                        title='Confusion Matrix',
-                        xaxis_title='Predicted Label',
-                        yaxis_title='True Label',
-                        height=500
+                        title='Confusion matrix',
+                        xaxis_title='Predicted label',
+                        yaxis_title='True label',
+                        height=460,
+                        font=CHART_FONT,
+                        title_font=dict(family="Space Grotesk, sans-serif", size=16, color=PINE)
                     )
                     
                     st.plotly_chart(fig_cm, use_container_width=True)
@@ -255,11 +545,11 @@ if uploaded_file is not None:
                     # Add interpretation
                     col1, col2 = st.columns(2)
                     with col1:
-                        st.info(f"✅ **True Positives (Cotton):** {cm[0][0]}")
-                        st.info(f"✅ **True Positives (Rice):** {cm[1][1]}")
+                        st.info(f"**True positives — cotton:** {cm[0][0]}")
+                        st.info(f"**True positives — rice:** {cm[1][1]}")
                     with col2:
-                        st.warning(f"⚠️ **False Positives (Cotton):** {cm[0][1]}")
-                        st.warning(f"⚠️ **False Positives (Rice):** {cm[1][0]}")
+                        st.warning(f"**False positives — cotton:** {cm[0][1]}")
+                        st.warning(f"**False positives — rice:** {cm[1][0]}")
                 
                 with tab2:
                     # Classification Report
@@ -286,18 +576,21 @@ if uploaded_file is not None:
                     
                     fig_metrics = go.Figure()
                     fig_metrics.add_trace(go.Bar(name='Precision', x=metrics_df['Class'], 
-                                                y=metrics_df['Precision'], marker_color='#4CAF50'))
+                                                y=metrics_df['Precision'], marker_color=PINE))
                     fig_metrics.add_trace(go.Bar(name='Recall', x=metrics_df['Class'], 
-                                                y=metrics_df['Recall'], marker_color='#2196F3'))
+                                                y=metrics_df['Recall'], marker_color=RICE_COLOR))
                     fig_metrics.add_trace(go.Bar(name='F1-Score', x=metrics_df['Class'], 
-                                                y=metrics_df['F1-Score'], marker_color='#FF9800'))
+                                                y=metrics_df['F1-Score'], marker_color=GOLD))
                     
                     fig_metrics.update_layout(
-                        title='Class-wise Performance Metrics',
+                        title='Class-wise performance metrics',
                         xaxis_title='Class',
                         yaxis_title='Score',
                         barmode='group',
-                        height=500
+                        height=460,
+                        font=CHART_FONT,
+                        title_font=dict(family="Space Grotesk, sans-serif", size=16, color=PINE),
+                        legend=dict(orientation="h", y=-0.15)
                     )
                     
                     st.plotly_chart(fig_metrics, use_container_width=True)
@@ -316,7 +609,7 @@ if uploaded_file is not None:
                     
                     st.dataframe(
                         predictions_df.head(50).style.applymap(
-                            lambda x: 'background-color: #C8E6C9' if x == True else 'background-color: #FFCDD2' if x == False else '',
+                            lambda x: 'background-color: #DCEBDF' if x == True else 'background-color: #F6DCD8' if x == False else '',
                             subset=['Correct']
                         ),
                         use_container_width=True
@@ -325,7 +618,7 @@ if uploaded_file is not None:
                     # Download predictions
                     csv = predictions_df.to_csv(index=False)
                     st.download_button(
-                        label="📥 Download Full Predictions",
+                        label="Download full predictions",
                         data=csv,
                         file_name=f"predictions_{selected_model.replace('.pkl', '')}.csv",
                         mime="text/csv"
@@ -334,7 +627,7 @@ if uploaded_file is not None:
                 # Feature importance (if available)
                 if hasattr(model, 'feature_importances_'):
                     st.markdown("---")
-                    st.markdown("### 🌟 Feature Importance")
+                    st.markdown("### Feature importance")
                     
                     feature_names = [f'NDVI{str(i).zfill(2)}' for i in range(1, 13)]
                     importance_df = pd.DataFrame({
@@ -347,58 +640,67 @@ if uploaded_file is not None:
                         x='Importance',
                         y='Feature',
                         orientation='h',
-                        title='Feature Importance Ranking',
+                        title='Feature importance ranking',
                         color='Importance',
-                        color_continuous_scale='Greens'
+                        color_continuous_scale=[GOLD, PINE]
                     )
                     
-                    fig_importance.update_layout(height=500)
+                    fig_importance.update_layout(
+                        height=460,
+                        font=CHART_FONT,
+                        title_font=dict(family="Space Grotesk, sans-serif", size=16, color=PINE)
+                    )
                     st.plotly_chart(fig_importance, use_container_width=True)
                 
-                st.success("✅ Evaluation completed successfully!")
+                st.success("Evaluation completed successfully.")
                 
             except Exception as e:
-                st.error(f"❌ Error during evaluation: {str(e)}")
+                st.error(f"Error during evaluation: {str(e)}")
                 st.exception(e)
     
     except Exception as e:
-        st.error(f"❌ Error processing data: {str(e)}")
+        st.error(f"Error processing data: {str(e)}")
         st.exception(e)
 
 else:
     # Welcome screen
-    st.markdown("### 👋 Welcome to the Crop Classification Dashboard!")
+    st.markdown("### Welcome")
+    st.write("Select a model and upload test data from the sidebar to run an evaluation.")
     
     col1, col2 = st.columns(2)
     
     with col1:
         st.markdown("""
-        #### 🎯 Features:
-        - 📤 Upload raw test data (CSV format)
-        - 🤖 Select from trained models
-        - 🔄 Automatic preprocessing (scaling, encoding)
-        - 📊 Comprehensive evaluation metrics
-        - 📈 Interactive visualizations
-        - 💾 Download predictions
-        """)
+        <div class="feature-panel">
+        <h4>What this dashboard does</h4>
+        <ul>
+            <li>Uploads raw test data in CSV format</li>
+            <li>Selects from your trained models</li>
+            <li>Applies scaling and encoding automatically</li>
+            <li>Reports accuracy, precision, recall, and F1</li>
+            <li>Renders interactive evaluation charts</li>
+            <li>Exports predictions as a CSV</li>
+        </ul>
+        </div>
+        """, unsafe_allow_html=True)
     
     with col2:
         st.markdown("""
-        #### 📋 Requirements:
-        - CSV file with NDVI features (NDVI01-NDVI12)
-        - 'label' column with 'rice' or 'cotton'
-        - Minimum 10 samples recommended
-        
-        #### 🚀 Get Started:
-        1. Select a model from sidebar
-        2. Upload your test data
-        3. Click "Run Model Evaluation"
-        """)
+        <div class="feature-panel step-panel">
+        <h4>Get started</h4>
+        <ol>
+            <li>Pick a model from the sidebar</li>
+            <li>Upload a CSV with NDVI01–NDVI12 and label</li>
+            <li>Select "Run model evaluation"</li>
+        </ol>
+        </div>
+        """, unsafe_allow_html=True)
     
-    st.info("👈 **Start by selecting a model and uploading test data from the sidebar**")
+    st.markdown("")
+    st.info("Start by selecting a model and uploading test data from the sidebar.")
     
     # Sample data format
-    with st.expander("📄 View Sample Data Format"):
+    with st.expander("View sample data format"):
         sample_data = pd.DataFrame({
             'NDVI01': [0.45, 0.52],
             'NDVI02': [0.48, 0.55],
@@ -417,10 +719,9 @@ else:
         st.dataframe(sample_data, use_container_width=True)
 
 # Footer
-st.markdown("---")
 st.markdown("""
-    <div style='text-align: center; color: #666; padding: 1rem;'>
-        <p>🌾 NDVI-Based Crop Classification System | Built with Streamlit</p>
-        <p>📧 For support, contact your system administrator</p>
+    <div class="app-footer">
+        <p class="brand">NDVI Crop Classification System</p>
+        <p>Built with Streamlit · For support, contact your system administrator</p>
     </div>
 """, unsafe_allow_html=True)
